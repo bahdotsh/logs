@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-11",
+  "prs": [
+    {
+      "title": "chore: release 0.35.1",
+      "url": "https://github.com/Offline-Protocol/offline-protocol-sdk/pull/801",
+      "repo": "Offline-Protocol/offline-protocol-sdk",
+      "repo_url": "https://github.com/Offline-Protocol/offline-protocol-sdk",
+      "body": "Cuts 0.35.1. Patch: the Linux wheels install on glibc 2.34 again (#797), and the browser binding is packaged for npm as `@offline-protocol/web` (#798). No engine code and no binding API changes since 0.35.0.\n\n## What changes\n\n- Version carriers to 0.35.1: workspace and the six local internal-dependency versions, `Cargo.lock`, the three tool lockfiles, `pyproject.toml`, both `package.json` files and their lockfiles, `pubspec.yaml`, the four notices files.\n- `CHANGELOG.md`: `[Unreleased]` becomes `[0.35.1]` with a release header; 0.35.0 moves to the new `docs/changelog/0.35.md` (lossless apart from one trailing blank line) with both archive tables updated.\n- Install snippets and image tags in the READMEs and distribution guides name 0.35.1.\n- `SECURITY.md` and `docs/UPGRADING.md` are unchanged: a patch stays on the `0.35.x` line and nothing behaves differently.\n\n## Checked locally\n\n- `cargo fmt --all -- --check`, `cargo clippy --workspace --locked -- -D warnings`: pass.\n- `cargo test --workspace --lib --locked --no-fail-fast`: 3824 pass. `no_shipped_file_names_a_relay` fails locally only, on a stale agent worktree under `.claude/`.\n- Every relative markdown link and anchor in the tree resolves.\n- `scripts/check-license-consistency.sh`: pass. Notices regenerated with `scripts/generate-third-party-notices.sh`.\n- Release dry run on main at a39a691e (run 48778151271): 39 of 39 jobs, both Linux libraries at the glibc 2.34 floor.\n\n## Before the tag\n\n- `NPM_WEB_PUBLISH` is not set, so the tag packs `@offline-protocol/web` without publishing it.",
+      "labels": [],
+      "merged_at": "2026-12-11T13:16:55Z"
+    },
+    {
+      "title": "docs: record the Linux wheel glibc floor fix in the changelog",
+      "url": "https://github.com/Offline-Protocol/offline-protocol-sdk/pull/800",
+      "repo": "Offline-Protocol/offline-protocol-sdk",
+      "repo_url": "https://github.com/Offline-Protocol/offline-protocol-sdk",
+      "body": "#797 restored the glibc 2.34 floor for the Linux wheels but left no changelog entry, and it is the user-visible reason for the next release.\n\nAdds a `Fixed` entry under `[Unreleased]`: what 0.35.0 shipped (`manylinux_2_38`, so pip on glibc 2.34 to 2.37 resolved 0.34.0), why, and what the release now does about it.\n\nChangelog only.",
+      "labels": [],
+      "merged_at": "2026-12-11T12:50:34Z"
+    }
+  ]
+}
