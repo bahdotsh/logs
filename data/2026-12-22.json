@@ -1,0 +1,68 @@
+{
+  "date": "2026-12-22",
+  "prs": [
+    {
+      "title": "fix(protocol): close the gaps found before the 0.36.0 cut",
+      "url": "https://github.com/Offline-Protocol/offline-protocol-sdk/pull/829",
+      "repo": "Offline-Protocol/offline-protocol-sdk",
+      "repo_url": "https://github.com/Offline-Protocol/offline-protocol-sdk",
+      "body": "Fixes what a check of `main` turned up before the 0.36.0 cut. No API or wire change.\n\n**Device linking: a failed save could lock a device out.** The issuer saved the admission best effort, then added the device. If the save failed and the issuer restarted, it had a member with no record of who admitted it, and refused every later code from that device as `already_linked`. A failed save now refuses the request as `unavailable`, before anyone is added. The spec's table gains the step.\n\n**Real-time links: a block could be lost.** The inbox dropped its oldest signal of any kind at 32, so frames could push out the signal that ends a blocked peer's link. Only frames count toward the limit now, and a block replaces whatever was waiting from that peer.\n\n**Flaky browser test.** `data.html` wiped the store while a peer was still linked, and that peer's next offer could recreate the space (documented behaviour). It now wipes with no peer linked, after checking there is a space to wipe.\n\n**Yanked crates.** `serde` 1.0.230, `ecdsa` 0.17.1 and `pin-project-lite` 0.2.19, in the workspace and tool lockfiles, with the notices regenerated. This covers #803, #804 and #811, which can be closed once this merges.\n\n**Upgrade guide.** New sections 36 (`MlsStorageProvider` takes raw bytes) and 37 (behaviour changes), tagged *unreleased* as earlier ones were. The release cut still has to set the version and the \"current line\" references.\n\n## Testing\n\n- The four new Rust tests fail without the fixes and pass with them.\n- `cargo test --workspace`: 4,187 passed. `no_shipped_file_names_a_relay` fails on my machine only, because it reads leftover worktrees under `.claude/`.\n- FFI tests with `webrtc-direct`, clippy, rustdoc, the four bare-metal targets, WASI and the phone-to-leaf interop check pass.\n- Every browser page passes in Chromium and Firefox, and `data.html` passed 8 of 8 repeats in each. WebKit is left to CI.\n- `cargo audit` reports no yanked crate in any lockfile.\n",
+      "labels": [],
+      "merged_at": "2026-12-22T18:04:20Z"
+    },
+    {
+      "title": "feat(bindings): let a device hide from nearby scanners",
+      "url": "https://github.com/Offline-Protocol/offline-protocol-sdk/pull/826",
+      "repo": "Offline-Protocol/offline-protocol-sdk",
+      "repo_url": "https://github.com/Offline-Protocol/offline-protocol-sdk",
+      "body": "Stacked on #825.\n\n## What\n\n`setBleVisibility('hidden')` on React Native and Flutter, or `transports.ble.visibility` in the configuration, stops Bluetooth advertising on iOS and Android. The device still scans and dials, so it reaches visible peers and relays for the ones it is linked to.\n\nThe mode is checked inside the one function each platform starts advertising from, so a link change, an adapter recovery or a rebuilt Bluetooth manager cannot put a hidden device back on air. Threat model R39 says what hiding does not buy.\n\n## Not in this PR\n\n- `setVisibleTo(addresses)`: limiting the handshake to a list of peers changes the central handshake on both platforms and should not be written without devices to run it on.\n- The GATT service stays published while hidden, so a device that already holds this one's current Bluetooth address can still connect until the platform rotates it.\n\n## Tests\n\nSeven Android unit tests; removing the gate fails three of them. TypeScript, iOS typecheck, generators, Rust source guards.\n\n\n## Not verified here\n\n- The iOS XCTest suites and the Flutter, Python, Ruby, Java, C# and C consumer checks were not run locally. CI is the first run of them.\n- No device run. The Android unit suite was run in a scratch copy (10 `PeerStreamFramingTest` failures there are a missing fixture in that copy, not this change).\n- iOS has no unit test for the gate, and background scanning while hidden is unconfirmed on both platforms. Both need two phones.\n",
+      "labels": [],
+      "merged_at": "2026-12-22T14:51:29Z"
+    },
+    {
+      "title": "feat(protocol): let a message carry an expiry",
+      "url": "https://github.com/Offline-Protocol/offline-protocol-sdk/pull/825",
+      "repo": "Offline-Protocol/offline-protocol-sdk",
+      "repo_url": "https://github.com/Offline-Protocol/offline-protocol-sdk",
+      "body": "## What\n\n`SendMessageOptions.expires_at_ms` (`expiresAtMs` on React Native `sendMessage`) is the time after which a message is not worth delivering.\n\n- Sender: once it passes, the message leaves the outbox, the retry queue and the queue waiting for a session, in memory and in storage, and `message_failed` reports `\"Message expired\"`. The expiry is stored, so a device that was off at the time drops the message at launch.\n- Recipient: a frame that arrives late, or expires while waiting to be decrypted, is not shown, not acknowledged and its id is not remembered.\n- Wire: the reserved `__expires` metadata key, registered in the wire format spec.\n\n## Needs a decision\n\nThe stamp is cleartext and unsigned, so carriers can read when a message expires. The alternative (inside the sealed payload) hides it but means no carrier could ever drop an expired frame. Say if the cleartext stamp is not acceptable.\n\n## Limits, stated in the docs\n\n1:1 text only. An older recipient shows the message whenever it arrives. Forwarders and relay mailboxes do not drop expired frames yet; the mailbox side is a relay change.\n\n## Tests\n\nNine engine tests. clippy, engine, FFI and sealed suites, doc build, TypeScript, iOS typecheck, generators, C header and dispatch checks, Android unit suite.\n\n\n## Not verified here\n\n- The iOS XCTest suites and the Flutter, Python, Ruby, Java, C# and C consumer checks were not run locally. CI is the first run of them.\n- No device run. The Android unit suite was run in a scratch copy (10 `PeerStreamFramingTest` failures there are a missing fixture in that copy, not this change).\n\n",
+      "labels": [],
+      "merged_at": "2026-12-22T09:47:45Z"
+    },
+    {
+      "title": "fix(bindings): send a closing channel's last datagrams on Windows",
+      "url": "https://github.com/Offline-Protocol/offline-protocol-sdk/pull/828",
+      "repo": "Offline-Protocol/offline-protocol-sdk",
+      "repo_url": "https://github.com/Offline-Protocol/offline-protocol-sdk",
+      "body": "## What was failing\n\n`Python Wheel (windows-x86_64)` fails at random in `test_two_devices_open_a_channel_and_both_kinds_arrive` with `assert [] == ['lost']`. The last four Windows-only failures I checked (Dec 18, Dec 21, and two on Dec 22, including #824) are all this assertion.\n\n## Cause\n\nThe test is right; this is a bug in the SDK on Windows.\n\nasyncio's Proactor loop, the default on Windows, sends one datagram per loop turn, and its `close()` discards whatever is still queued. `RealtimeChannel` closes its socket straight after queueing the goodbye. If a heartbeat goes out in the same turn, the goodbye is dropped and the peer only notices after 3 seconds of silence. The heartbeat runs every 250 ms and the test closes after a 500 ms sleep, so on Windows' coarse clock the two often land together.\n\nFor an application, this means `on_ended`, where it releases held keys, runs up to 3 seconds late. The WebRTC Direct listener closed its socket the same way. Linux and macOS flush on close and are not affected.\n\n## Fix\n\n`close_datagram_transport` closes the socket once its buffer is empty. The wait is limited to a fixed number of loop turns, because a failed send leaves the buffer full. Both places use it. The flaky test is unchanged: no longer sleep and no retry.\n\n## Testing\n\n- Reproduced on macOS by running CPython's own Proactor transport with Windows' 15.6 ms clock: 8 of 40 runs failed with CI's assertion before the fix, 0 of 40 after.\n- `test_datagram_close.py` runs that transport on every platform, so this is now caught without Windows and without timing luck. Three of its four tests fail with the old close; the fourth covers the limit on the wait.\n- Full Python suite passes locally on macOS.\n",
+      "labels": [],
+      "merged_at": "2026-12-22T06:26:10Z"
+    },
+    {
+      "title": "feat(protocol): move an identity to a new device as a sealed blob",
+      "url": "https://github.com/Offline-Protocol/offline-protocol-sdk/pull/824",
+      "repo": "Offline-Protocol/offline-protocol-sdk",
+      "repo_url": "https://github.com/Offline-Protocol/offline-protocol-sdk",
+      "body": "Stacked on #823.\n\n## What\n\nMoves an identity to a new install so it keeps its address. ADR 0044 (Proposed) records the decision and how it sits beside ADR 0042's device linking: this is a move, never a copy.\n\n- `export_identity(wrapping_key)` returns the key pair sealed with XChaCha20-Poly1305 under a key derived from a 32-byte wrapping key the application supplies.\n- `import_identity(blob, wrapping_key)` stages it; MLS initialisation installs it. It never replaces an existing identity, and a blob for a different identity is refused.\n- Both are refused over the local API.\n- Threat model R38: the export is the identity.\n\n## Limits, stated in the docs\n\n- Groups do not heal after a move: an admin removes and re-adds the member.\n- Nothing tells the old install its address is active elsewhere, and there is no signed move statement. Both are deferred.\n\n## Needs a decision\n\nThe ADR is Proposed. Please confirm a moved identity is acceptable against ADR 0042 before this merges.\n\n## Tests\n\nNine new tests (seven on the blob, two on the engine). clippy, engine, FFI and MLS suites, doc build, TypeScript, iOS typecheck, generators, C header and dispatch checks, Android unit suite.\n\n\n## Not verified here\n\n- The iOS XCTest suites and the Flutter, Python, Ruby, Java, C# and C consumer checks were not run locally. CI is the first run of them.\n- No device run. The Android unit suite was run in a scratch copy (10 `PeerStreamFramingTest` failures there are a missing fixture in that copy, not this change).\n",
+      "labels": [],
+      "merged_at": "2026-12-22T06:10:52Z"
+    },
+    {
+      "title": "feat(protocol): take back a message that has not been delivered",
+      "url": "https://github.com/Offline-Protocol/offline-protocol-sdk/pull/823",
+      "repo": "Offline-Protocol/offline-protocol-sdk",
+      "repo_url": "https://github.com/Offline-Protocol/offline-protocol-sdk",
+      "body": "Stacked on #822.\n\n## What\n\n`cancel_outgoing_message(message_id) -> bool` (`cancelOutgoingMessage` on React Native and Flutter) withdraws a message this device has not had acknowledged: it leaves the outbox, the retry queue and the queue waiting for a session, in memory and in storage. It returns false when there was nothing left to withdraw.\n\nIt does not recall a copy that already left the device: one held by a relay mailbox or a mesh custodian is still delivered. The docs say so.\n\n## Tests\n\nThree engine tests. clippy, engine and FFI suites, doc build, TypeScript, iOS typecheck, generators, Android unit suite.\n\n\n## Not verified here\n\n- The iOS XCTest suites and the Flutter, Python, Ruby, Java, C# and C consumer checks were not run locally. CI is the first run of them.\n- No device run. The Android unit suite was run in a scratch copy (10 `PeerStreamFramingTest` failures there are a missing fixture in that copy, not this change).\n",
+      "labels": [],
+      "merged_at": "2026-12-22T05:03:24Z"
+    },
+    {
+      "title": "feat(protocol): carry application hints on a connection request",
+      "url": "https://github.com/Offline-Protocol/offline-protocol-sdk/pull/822",
+      "repo": "Offline-Protocol/offline-protocol-sdk",
+      "repo_url": "https://github.com/Offline-Protocol/offline-protocol-sdk",
+      "body": "Stacked on #821.\n\n## What\n\n`send_connection_request_with_metadata` (React Native: `metadata` on `sendConnectionRequest`) carries an optional application string of at most 1024 bytes on a connection request. It arrives on `connection_request_received`. It is inside the signed, sealed request, and an older peer ignores it.\n\n## Tests\n\nThree engine tests (round trip, size limit, absent on an old payload). clippy, engine and FFI suites, TypeScript, iOS typecheck, generators, Android unit suite.\n\n\n## Not verified here\n\n- The iOS XCTest suites and the Flutter, Python, Ruby, Java, C# and C consumer checks were not run locally. CI is the first run of them.\n- No device run. The Android unit suite was run in a scratch copy (10 `PeerStreamFramingTest` failures there are a missing fixture in that copy, not this change).\n",
+      "labels": [],
+      "merged_at": "2026-12-22T02:09:17Z"
+    }
+  ]
+}
