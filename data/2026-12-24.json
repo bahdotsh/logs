@@ -1,0 +1,140 @@
+{
+  "date": "2026-12-24",
+  "prs": [
+    {
+      "title": "ci: build and publish a release when a version tag is pushed",
+      "url": "https://github.com/bahdotsh/hopdesk/pull/12",
+      "repo": "bahdotsh/hopdesk",
+      "repo_url": "https://github.com/bahdotsh/hopdesk",
+      "body": "Adds `.github/workflows/release.yml`.\n\n## What it does\n\n- Pushing a tag like `v0.2.0` builds everything and publishes a GitHub release with generated notes and a `SHA256SUMS` file.\n- The tag must match the version in `Cargo.toml`, and that must match `versionName` in `android/app/build.gradle.kts`. If not, the run fails before it builds anything.\n- A tag with a dash, such as `v0.3.0-rc1`, makes a pre-release.\n- Run by hand, it builds everything and publishes nothing.\n- It does not run the tests. The tagged commit is expected to have passed `ci` on main.\n\n## What a release contains\n\n| Platform | File |\n|---|---|\n| macOS, Apple Silicon and Intel | `hopdesk-<version>-macos-arm64.zip` and `-macos-x64.zip`, with the app |\n| Windows x64 | `.zip` with `hopdesk.exe`, `hopdeskw.exe` and the licence |\n| Linux x64 and arm64 | `.tar.gz`, built on Ubuntu 22.04 so that it starts on an older glibc |\n| Android arm64 | `.apk`, only when the signing secrets are set |\n\n## Android signing\n\n`build.gradle.kts` now signs the release build when `HOPDESK_KEYSTORE` points to a keystore. The workflow takes it from two secrets, `ANDROID_KEYSTORE` (the PKCS12 file in base64, key alias `hopdesk`) and `ANDROID_KEYSTORE_PASSWORD`. Without them the job warns and the release has no APK.\n\n## Checked\n\n- `actionlint` passes.\n- `./gradlew assembleRelease` with a throwaway keystore makes a signed APK on a Mac, and the build without a keystore still configures.\n\n## Not checked\n\n- The workflow has not run on GitHub. It can only be run by hand after it is on main.\n- The Intel Mac build, the Linux arm64 build and the Linux build on Ubuntu 22.04 are new to CI.\n- The minified Android release build has not been run on a phone.\n- The Mac app is signed ad hoc and not notarized, so macOS asks the person who downloads it to allow it.",
+      "labels": [],
+      "merged_at": "2026-12-24T16:22:55Z"
+    },
+    {
+      "title": "fix(mls): clear the lints Rust 1.101 added",
+      "url": "https://github.com/Offline-Protocol/offline-protocol-sdk/pull/845",
+      "repo": "Offline-Protocol/offline-protocol-sdk",
+      "repo_url": "https://github.com/Offline-Protocol/offline-protocol-sdk",
+      "body": "CI on main has been red since stable Rust moved to 1.101.0 (2026-12-22). No code changed; the new toolchain flags three existing lines. The Clippy, Rustdoc and C Binding jobs fail on every push, starting with the 0.36.0 release commit.\n\n## Fixed\n\n- `crates/offline-protocol-mls/src/manager.rs`: `sign_data` returned `signature.as_slice().to_vec()` on a value that is already a `Vec<u8>` (clippy `unnecessary_as_slice`). It now returns the `Vec`.\n- `crates/offline-protocol-services/src/subscriptions/mod.rs`: two module links spelled out a target their label already resolves to (rustdoc `redundant_explicit_links`).\n\n## Not checked locally\n\nClippy stops at the first crate that fails, so 1.101 may flag more behind these. This PR's CI run is the check; further lints it reports will be fixed here.",
+      "labels": [],
+      "merged_at": "2026-12-24T15:23:19Z"
+    },
+    {
+      "title": "docs: bring the README up to date for 0.36.0",
+      "url": "https://github.com/Offline-Protocol/offline-protocol-sdk/pull/844",
+      "repo": "Offline-Protocol/offline-protocol-sdk",
+      "repo_url": "https://github.com/Offline-Protocol/offline-protocol-sdk",
+      "body": "The README on main was stale in several places. This should land before the `v0.36.0` tag, because the Swift package README ships with it.\n\n## Corrected\n\n- Browser: `@offline-protocol/web` is on npm. The README said it was not published.\n- Swift: `OfflineProtocolReferenceStorage` is public. The README said applications could not construct the storage providers.\n- Upgrading: the link described only the storage-split release.\n- `bindings/swift/PACKAGE_README.md.template`: the getting-started code used the deprecated `config.appId`; it now uses `config.appLabel`.\n- `docs/bridges/web.md` and `docs/integrator-map.md`: the web package is no longer listed as unbuilt or not installable from npm.\n\n## Added\n\n- 0.36.0 features: device linking, portable identity, real-time links, message expiry and cancellation.\n- Replicated documents, the Java, Ruby, C# and Flutter bindings, and links to the integrator map and the privacy page.\n\n## Checked locally\n\n- Relative links in the README and the two docs pages resolve.\n- `scripts/check-license-consistency.sh` and `scripts/check-crate-readmes.sh` pass.\n- Unit tests for the FFI and web crates pass, except `no_shipped_file_names_a_relay`, which fails locally on a stale worktree under `.claude/`.",
+      "labels": [],
+      "merged_at": "2026-12-24T14:59:31Z"
+    },
+    {
+      "title": "chore: release 0.36.0",
+      "url": "https://github.com/Offline-Protocol/offline-protocol-sdk/pull/843",
+      "repo": "Offline-Protocol/offline-protocol-sdk",
+      "repo_url": "https://github.com/Offline-Protocol/offline-protocol-sdk",
+      "body": "Cuts 0.36.0. Minor: one person's devices can link to each other, two devices on one network can open a real-time link, a message can expire or be cancelled, and an identity can move to a new device. It has one breaking change, `MlsStorageProvider` passing key material as raw bytes.\n\n## What changes\n\n- Version carriers to 0.36.0: the workspace and its internal dependency versions, `Cargo.lock`, the three tool lockfiles, `pyproject.toml`, both `package.json` files and their lockfiles, `pubspec.yaml`, the C# default version, the four notices files.\n- `CHANGELOG.md`: `[Unreleased]` becomes `[0.36.0]` with a release header; 0.35.1 moves to `docs/changelog/0.35.md` with both archive tables updated.\n- `docs/UPGRADING.md`: the current line is `v0.36.x`, and \u00a736 and \u00a737 are tagged `v0.36.0`.\n- `SECURITY.md`: the supported line is `0.36.x`.\n- Install snippets and image tags in the READMEs and distribution guides name 0.36.0.\n- `tools/capi-fuzz/Cargo.lock`: `libc` moves to 0.2.190. The lockfile on main is stale since #841 added `nix`, and does not resolve under `--locked`.\n\n## Breaking changes\n\n`MlsStorageProvider` `store` and `load` use `bytes`. Swift, Kotlin and Java implementations stop compiling until the two signatures change; Ruby, and Python that calls `initialize_mls` itself, fail at runtime. Migration is in `docs/UPGRADING.md` \u00a736. Behaviour that changes without a compile error is in \u00a737.\n\n## Checked locally\n\n- `cargo fmt --all -- --check`, `cargo clippy --workspace --locked -- -D warnings`, `cargo doc` under `-D warnings`: pass.\n- Clippy for core, sealed and leaf on the four bare-metal targets: pass.\n- `cargo test --workspace --locked --no-fail-fast`: 4192 pass, 7 ignored, 1 fails. `no_shipped_file_names_a_relay` fails locally only, on a stale agent worktree under `.claude/`.\n- `cargo deny check`, `scripts/check-license-consistency.sh`, `scripts/check-crate-readmes.sh`: pass.\n- React Native `tsc --noEmit` and `npm run test:js`: pass.\n- Every relative markdown link in the tree resolves.\n\nThe Swift, Android, Python, Flutter and browser suites were not run locally and rely on this PR's CI.\n\n## Before the tag\n\n- A release dry run for 0.36.0 has not been run yet.\n- A run on real phones is still owed.\n- The changelog is dated 2026-12-24. Change it if the tag goes out later.\n- `@offline-protocol/web` publishes to npm from the workflow for the first time with this tag (#802). The dry run does not cover that step.\n",
+      "labels": [],
+      "merged_at": "2026-12-24T14:53:39Z"
+    },
+    {
+      "title": "feat: use giff as git's pager and difftool",
+      "url": "https://github.com/bahdotsh/giff/pull/20",
+      "repo": "bahdotsh/giff",
+      "repo_url": "https://github.com/bahdotsh/giff",
+      "body": "giff can now be used as git's pager and as a difftool. Refs #8.\n\n## What changes\n\n- **Pager:** giff reads a diff from stdin when one is piped in and no refs are given, or with `--stdin`. `core.pager = giff` and `pager.diff = giff` both work.\n- **Difftool:** if both arguments exist as paths and are not both refs, giff compares them directly, so `cmd = giff \\\"$LOCAL\\\" \\\"$REMOTE\\\"` works. Directories (`git difftool -d --no-symlinks`) work too.\n- **Fallback:** input giff cannot show in full, such as `git log` or a merge conflict, opens in `less`. If stdout is not a terminal, input is passed through unchanged.\n- **Parser fix:** giff no longer drops files, or reports \"No changes.\", with `diff.noprefix`, `diff.mnemonicPrefix`, an external diff tool or quoted file names.\n- **Terminal input:** crossterm's `use-dev-tty` feature is on. Without it, giff cannot read keys on macOS while stdin is a pipe.\n\nRebase mode is off for piped diffs and compared files, because it edits the working tree, which need not match the diff.\n\n## Behavior to know about\n\n- `giff` without arguments now waits for input if a script leaves stdin open as a pipe.\n- `git show` through giff does not show the commit message.\n- As `interactive.diffFilter`, giff passes the diff through without opening the UI. An interactive filter mode is left for a follow-up.\n\n## Testing\n\n- 114 unit tests pass, with new ones for header formats, incomplete input and path comparison.\n- On macOS, ran giff through real `git diff`, `git log`, `git difftool` and `git add -p` in a pseudo-terminal, including resize, Ctrl-C in `less` and closing the terminal.\n- Not tested by hand on Linux or Windows. Keyboard input with a piped diff on Windows is worth a manual check before release.\n",
+      "labels": [],
+      "merged_at": "2026-12-24T13:55:27Z"
+    },
+    {
+      "title": "feat: copy files between the phone and computers",
+      "url": "https://github.com/bahdotsh/hopdesk/pull/11",
+      "repo": "bahdotsh/hopdesk",
+      "repo_url": "https://github.com/bahdotsh/hopdesk",
+      "body": "Files and folders go to and from the phone as they do between computers, up to 1 GB. The Clipboard page lists them, and saves them to Downloads or shares them. More than 500 at once, and empty folders, are listed but do not go on the phone's clipboard, and their card says so.\n\nAn address on the clipboard only counts as one of ours when it names a copy that is here, so a made-up one cannot reach the app's key or settings. Files of another app are copied without holding up the list, and are dropped when something else was copied or the list was cleared meanwhile. What the clipboard still holds is not deleted to make room for what it cannot hold. The app takes over only folders of received files.",
+      "labels": [],
+      "merged_at": "2026-12-24T10:38:47Z"
+    },
+    {
+      "title": "Give the phone app a look of its own",
+      "url": "https://github.com/bahdotsh/hopdesk/pull/10",
+      "repo": "bahdotsh/hopdesk",
+      "repo_url": "https://github.com/bahdotsh/hopdesk",
+      "body": "The phone app looked like plain system buttons on a dark page. This gives it the colours of the settings page on a computer, in light and dark, as the phone is set.\n\n- **Computers:** each is a card with a small drawing of it (a laptop for a Mac, a screen for a PC). One that can be controlled has an accent outline and a pointer on its screen, and comes first. One that is offline is dashed and dimmed. Unlink is in a \u22ee menu.\n- **Linking:** a section of its own, with one filled and one outlined button. The clipboard setting is a switch.\n- **Scanning:** the camera is in a rounded frame, with corners that show where the code goes.\n- **Trackpad:** a rounded surface with a grid of dots. A ring follows each finger and is stronger during a drag, and a click sends a ring out. The hints fade at the first touch. The keys look like keys, in groups, and a held Ctrl or Shift is in the accent colour.\n- **Icon:** the accent colour, to match.\n\nIt also adds a **Clipboard page**, which lists the text and pictures copied lately, on the phone or on a computer. A tap copies one again.\n\n- It holds at most 20, with a limit on their size, and only while the app runs. Clear empties the list and the phone's clipboard.\n- Pictures need a file each. When the app starts, all but the last one used are deleted; that one stays because it may still be pasted.\n- What an app marks as secret is not listed. A password from an app that does not mark it is listed, and the page says so.\n\nNo new dependency: all of it is drawn in `Look.kt` and `Pad.kt`. What is sent to the computer is unchanged, and a touch is sent before anything is drawn for it.\n\n## Tested\n\n- `./gradlew assembleDebug testDebugUnitTest lintDebug` passes.\n- On a Galaxy M36 with Android 17:\n  - The list of computers in dark and light, and the scan screen, seen in screenshots.\n  - The trackpad while it controlled a Mac: the ring follows a finger that moves.\n  - The Clipboard page opens in dark and light and shows what is on the clipboard.\n  - Of three picture files left from before, only the newest was there after a start.\n\n## Not tested\n\n- Clicks, drags and scrolls on the trackpad with this build, and whether the rings cost any speed under the finger.\n- On the Clipboard page: pictures, copying one again, Clear, and a clip that comes from a computer.\n- The camera's picture inside the rounded frame was dark in the screenshot, as with a phone that lies on its camera. A scan was not made with this build.\n- Android before 10, where it is always dark, and a phone of another make.\n",
+      "labels": [],
+      "merged_at": "2026-12-24T10:38:01Z"
+    },
+    {
+      "title": "feat: record the source lines of rendered lines",
+      "url": "https://github.com/bahdotsh/mdterm/pull/95",
+      "repo": "bahdotsh/mdterm",
+      "repo_url": "https://github.com/bahdotsh/mdterm",
+      "body": "## Summary\n\n`Line::source` is the range of source file lines that a rendered line shows. Until now only task checkboxes could be traced back to the file.\n\nNothing is drawn differently. This is the base for marking what changed when a file is reloaded, which comes in a second PR.\n\n## Changes\n\n- `style.rs`: the new field on `Line`. Wrapping copies it to every piece of a line.\n- `markdown.rs`: the renderer collects the source lines of the text on the current line.\n  - A paragraph is one line until it is wrapped, so its range can span several source lines.\n  - Code blocks have one source line per row, and their borders stand for the fences.\n  - Table rows have their own line; the header includes the delimiter row, which has the alignments.\n  - Diagrams, images and display math have the range of the whole block.\n  - Lines that the renderer adds, such as table rules and the space between blocks, have none.\n- `viewer.rs`: images keep their source when their rows are adjusted.\n- CLAUDE.md.\n\nTaking out ANSI escape sequences never removes a line break, so the line numbers need no mapping back to the file.\n\nJSON lines have no source.\n\n## Testing\n\nTests for text blocks, lists, definitions, code blocks (fenced, unclosed, quoted, indented), diagrams, tables, images, math, frontmatter, escape sequences and wrapping.\n\n`cargo test`, `cargo clippy --all-targets` and `cargo fmt` are clean.",
+      "labels": [],
+      "merged_at": "2026-12-24T10:19:37Z"
+    },
+    {
+      "title": "fix: stop syntax colors bleeding and keep lines that look like diff headers",
+      "url": "https://github.com/bahdotsh/giff/pull/19",
+      "repo": "bahdotsh/giff",
+      "repo_url": "https://github.com/bahdotsh/giff",
+      "body": "Fixes #6\n\nThe red text in the issue comes from the syntax theme, not from giff's diff coloring. Two problems in the highlighter, plus a parser bug found along the way:\n\n- **Markdown lists looked like removals.** The bundled base16 themes color all text in a Markdown list red, close to the color used for removed lines. YAML front matter is parsed as a Markdown list that runs past the closing `---`, so the heading below it turned red too. That theme rule is now dropped, so list text uses the plain text color.\n- **Line comments colored everything below them.** Lines were passed to syntect without the trailing newline its syntax set expects, so end-of-line rules never fired. After one comment in Python, shell, C, JS, Ruby, SQL or Lua, the following lines were all colored as comments. The newline is now added for highlighting and stripped from the output.\n- **Some changed lines were hidden.** A deleted `-- comment` line reads `--- comment` in a diff, so the parser took it for a file header and dropped it (same for added lines starting with `++`). Later line numbers in the hunk were then off. The parser now uses the line counts in the hunk header to tell content from metadata.\n\nFront matter is still parsed as Markdown, so it gets no YAML colors, and a heading directly after it (no blank line) shows as plain text.\n\n## Testing\n\n- New regression tests for all three problems, which fail on the old code\n- `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test` pass\n- Ran giff on a file like the one in the issue: the list and heading are no longer red\n- Deleted a SQL comment in a test repo: giff now shows the removal\n",
+      "labels": [],
+      "merged_at": "2026-12-24T09:14:56Z"
+    },
+    {
+      "title": "fix(diff): show staged changes, including before the first commit",
+      "url": "https://github.com/bahdotsh/giff/pull/18",
+      "repo": "bahdotsh/giff",
+      "repo_url": "https://github.com/bahdotsh/giff",
+      "body": "Fixes #5\n\n## Problem\n\nIn a new repo with staged files, `giff` printed \"No changes.\" and `giff main` failed with `ambiguous argument 'main'`.\n\n- `giff` ran a plain `git diff`, which leaves out staged changes. This affected every repo, not only new ones.\n- A branch does not resolve to a revision until its first commit.\n\n## Fix\n\n- `giff` now runs `git diff HEAD`, matching the \"HEAD\" label in the UI and the README.\n- If the branch has no commits yet, `giff`, `giff HEAD` and `giff <current-branch>` compare the working tree against the empty tree. I used this rather than `--cached` so that edits made after `git add` show up too. Git computes the empty tree ID, so SHA-256 repos also work.\n- Unknown refs still return git's error.\n\n## Behaviour change\n\nIn repos with commits, `giff` now shows staged and unstaged changes together. To see only unstaged changes, use `giff -d \"\"`, which still runs a plain `git diff`. Untracked files are still not shown, as before.\n\n## Testing\n\n- New tests use temporary git repos: no commits (staged, then edited again), SHA-256, unknown ref, and a repo with commits.\n- `cargo fmt --check`, `cargo clippy --locked -- -D warnings` and `cargo test --locked` pass.\n- Ran the steps from the issue in a terminal: `giff` and `giff main` both open and show the staged file.\n\n",
+      "labels": [],
+      "merged_at": "2026-12-24T09:03:14Z"
+    },
+    {
+      "title": "ci: speed up PR checks by moving release builds to main",
+      "url": "https://github.com/bahdotsh/giff/pull/17",
+      "repo": "bahdotsh/giff",
+      "repo_url": "https://github.com/bahdotsh/giff",
+      "body": "Every PR currently runs an optimized LTO build on three operating systems. With no cache to restore (#16), `cargo build --release` took 47s on Linux, 77s on macOS and 94s on Windows. On #15, which had a warm cache on Linux and Windows, it still took 37s and 63s, because LTO reruns each time.\n\n**Changes**\n- PRs run debug `cargo build` and `cargo test` on Linux, macOS and Windows. All tests still run on all three.\n- Release builds move to a separate job that runs on pushes to `main`, on the same three systems.\n- A new push to a PR cancels its outdated run. Runs on `main` are never cancelled.\n- PRs restore caches from `main` but don't save their own, which skips an upload of up to 20s and stops filling the cache with entries other PRs can't use.\n- Dev builds keep only line tables for debug info, so there is less to compile and cache.\n- Changes that only touch Markdown, `LICENSE` or `assets/` skip CI.\n- Cargo commands that build use `--locked`, so an outdated `Cargo.lock` fails. The workflow token is read-only.\n\n**Trade-offs**\n- A failure that only affects release builds now shows up after merging instead of on the PR.\n- `Build (\u2026)` checks are now named `Test (\u2026)`. The `main` ruleset doesn't require any status checks, so nothing blocks on the old names.\n- The renamed jobs start with cold caches until this is merged and `main` has run once.\n\n`release.yml` is unchanged.\n\nTested locally on macOS: `actionlint`, `cargo fmt --check`, `cargo clippy --locked -- -D warnings`, `cargo build --locked` and `cargo test --locked` (95 tests) all pass.\n",
+      "labels": [],
+      "merged_at": "2026-12-24T08:56:05Z"
+    },
+    {
+      "title": "fix(ui): remove redundant zero check flagged by clippy",
+      "url": "https://github.com/bahdotsh/giff/pull/16",
+      "repo": "bahdotsh/giff",
+      "repo_url": "https://github.com/bahdotsh/giff",
+      "body": "CI on `main` fails in the Clippy job. Rust 1.95 added the `manual_checked_ops` lint, and CI runs the latest stable with `-D warnings`.\n\nThe flagged zero check in `src/ui/render.rs` is redundant: the code only runs when `total_lines > visible_height`, so `max_scroll` is always at least 1. This removes the check, with no change in behaviour.\n\nTested locally on Rust 1.99.1: `cargo clippy -- -D warnings`, `cargo fmt --check` and `cargo test` (83 tests) all pass.",
+      "labels": [],
+      "merged_at": "2026-12-24T08:44:44Z"
+    },
+    {
+      "title": "Fix dragging files between a real Mac and PC",
+      "url": "https://github.com/bahdotsh/hopdesk/pull/8",
+      "repo": "bahdotsh/hopdesk",
+      "repo_url": "https://github.com/bahdotsh/hopdesk",
+      "body": "Fixes for #7, found by dragging real files between a Mac and a Windows PC. It goes into `feat/drag-files`, so #7 has them once this is merged.\n\n**Fixes**\n- **A file dragged off a Mac was dropped on whatever was under the pointer.** Finder moved it to the Desktop and nothing crossed. macOS passed over the panel that was to take the drop. The panel now asks for drags and refuses them, and the button is let go only once the drag is over it. If it never is, the user's drag is left alone.\n- **Files on the clipboard held up the dragged ones.** Dragged files now go first.\n- **A drop could land where the drag began**, if the device's own mouse had carried the files on.\n- **The pointer sometimes did not cross at all.** Over an IPv6 link-local address each device counted the other as silent after a second. This one is older than #7.\n- **A drag that got no answer from the system blocked every later one** until a restart, for example when its thread could not be made.\n- **Windows no longer gets an Escape key press** to end a drag, as it could reach the app in front.\n\n**Tested by hand, with Finder and Explorer**\n- Three drags each way, and two each way over IPv6: all files arrived intact and the originals stayed.\n- The pointer crossed after each of 10 restarts, 4 of them on IPv6.\n- Letting go early, Escape, more than 1 GB, and the setting off on the PC.\n\n**Not tested by hand:** the last two fixes were made after those drags. A drag out of Explorer should be tried once more without the Escape. Lint and tests pass on the Mac, and tests pass on the PC. The drag test itself runs only in CI.\n\n**Still open from the review of #7**\n- The drag test passes when it is skipped for lack of permission.\n- Files that are no longer wanted are still sent, and hold up the clipboard meanwhile.\n- Only the last files that arrived are remembered.\n",
+      "labels": [],
+      "merged_at": "2026-12-24T07:15:21Z"
+    },
+    {
+      "title": "Drag files between computers, and give the Mac app its own permissions",
+      "url": "https://github.com/bahdotsh/hopdesk/pull/7",
+      "repo": "bahdotsh/hopdesk",
+      "repo_url": "https://github.com/bahdotsh/hopdesk",
+      "body": "Files can now be dragged between a Mac and a Windows PC. The Mac app also gets its own permissions, and it says which folder macOS blocks.\n\n\n",
+      "labels": [],
+      "merged_at": "2026-12-24T02:26:06Z"
+    },
+    {
+      "title": "chore: release 2.5.0",
+      "url": "https://github.com/bahdotsh/mdterm/pull/94",
+      "repo": "bahdotsh/mdterm",
+      "repo_url": "https://github.com/bahdotsh/mdterm",
+      "body": "Bumps the version in `Cargo.toml` and `Cargo.lock` from 2.0.0 to 2.5.0, and brings the docs up to date for the release.\n\nREADME:\n- Installation from crates.io and from the prebuilt binaries\n- A section on image protocols, tmux and `MDTERM_IMAGE_PROTOCOL`\n- Keys of the JSON viewer\n- Clicking checkboxes and links\n- Usage examples for `--width`/`--center` and colored input\n\nCLAUDE.md: the image protocols of `image.rs`.\n\nTests, clippy, `cargo fmt --check` and `cargo publish --dry-run` pass locally.",
+      "labels": [],
+      "merged_at": "2026-12-23T19:24:35Z"
+    }
+  ]
+}
