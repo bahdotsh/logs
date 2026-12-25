@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-25",
+  "prs": [
+    {
+      "title": "chore: make the version 0.3.0",
+      "url": "https://github.com/bahdotsh/hopdesk/pull/17",
+      "repo": "bahdotsh/hopdesk",
+      "repo_url": "https://github.com/bahdotsh/hopdesk",
+      "body": "",
+      "labels": [],
+      "merged_at": "2026-12-25T14:30:33Z"
+    },
+    {
+      "title": "feat: swipe with three fingers from a phone or a Mac's trackpad",
+      "url": "https://github.com/bahdotsh/hopdesk/pull/16",
+      "repo": "bahdotsh/hopdesk",
+      "repo_url": "https://github.com/bahdotsh/hopdesk",
+      "body": "Three fingers now swipe on the device that is controlled, from the Android pad and from a Mac's trackpad. A tap with three fingers is still a middle-click.\n\n| Swipe | Windows | Mac | Linux |\n| --- | --- | --- | --- |\n| Up | Task View | Mission Control | All windows |\n| Down | The desktop | App Expos\u00e9 | The desktop |\n| Left or right | Another app | The next desktop | The next workspace |\n\n- A new `Swipe` frame carries only the direction. Older versions drop it, so both devices need this version.\n- The controlled device presses its own system's default shortcut, with other keys for KDE than for GNOME and the rest. A swipe does nothing where that shortcut was changed or switched off. GNOME has none for the desktop by default.\n- A swipe down after one up closes the overview again, unless something was clicked or typed in between.\n- The Mac's event tap now also reads the Dock's gesture events, which Apple does not document. A gesture that begins while another device is controlled is kept from the Mac to its end.\n- Swipes on the trackpad of a Windows or Linux computer stay on it.\n\n## How it was checked\n\n- Tests for the frame, the gate, the session, the Mac tap (with made-up events) and the phone's touch handling, and one from a pretend phone to a pretend PC.\n- On a Mac: all Rust tests and clippy, and the Android build, unit tests and lint.\n- In a Linux container: clippy for core, platform and the app, and the platform tests.\n- The Windows code was only type-checked and linted from a Mac.\n",
+      "labels": [],
+      "merged_at": "2026-12-25T14:23:38Z"
+    },
+    {
+      "title": "ci: publish the crates to crates.io with each release",
+      "url": "https://github.com/bahdotsh/hopdesk/pull/15",
+      "repo": "bahdotsh/hopdesk",
+      "repo_url": "https://github.com/bahdotsh/hopdesk",
+      "body": "The SDK is on crates.io since 0.36.0, so hopdesk can go there too.\n\n- `hopdesk-core`, `hopdesk-net`, `hopdesk-platform` and `hopdesk` can now be published. `hopdesk-android` stays off: only the Android app uses it.\n- The release workflow has a `crates` job. It waits for every desktop build and the Android build.\n  - On a pushed version tag, it runs `cargo publish --workspace`, which publishes the four crates in the order they need each other and leaves out `hopdesk-android`.\n  - On any other run (by hand, or a pull request like this one), it adds `--dry-run`.\n  - If a run stops after some crates went up, do not run it again: publish the rest by hand with `cargo publish -p NAME`.\n- The README says how to install with `cargo install --locked hopdesk`, and why `--locked` is needed.\n\n## How it was checked\n\n`cargo publish --workspace --locked --dry-run` passes on a Mac. The release workflow runs the same on this pull request.\n\n## What this does not do\n\nIt does not put 0.2.0 on crates.io: the tag `v0.2.0` is from before this change. The first version to go there by itself is the next tag.",
+      "labels": [],
+      "merged_at": "2026-12-25T13:51:03Z"
+    },
+    {
+      "title": "docs: say how to install a release, update and remove hopdesk",
+      "url": "https://github.com/bahdotsh/hopdesk/pull/14",
+      "repo": "bahdotsh/hopdesk",
+      "repo_url": "https://github.com/bahdotsh/hopdesk",
+      "body": "The README said that there are no downloads yet. Release 0.2.0 brings them, so this says how to install them.\n\n- **Install** starts from the release files: which file is for which device, and the steps on macOS, Windows, Linux and Android. The build instructions are now under \"Build from source\".\n- The downloads are not signed with a paid certificate. The README says how to get past the first-start warning on macOS and Windows.\n- **Platforms** names Windows 10 or later (x64), and the Linux download needs glibc 2.34 or later.\n- **Get started** says how to start hopdesk on each system, how long a code lasts, and how to start at login and quit.\n- **Update or remove** is new.\n- Smaller: a checksum check, `hopdesk unlink` and `hopdesk quit` in the command table, and a troubleshooting entry for the macOS \"cannot be opened\" message.\n\n## How it was checked\n\nAgainst the code, and against the builds of a release dry run on `main`: the contents of each archive, the libraries the Linux and Windows programs need, the Mac app's signature and the APK's signature.\n\nNot tested on a real download: the first-start steps on macOS and Windows, and what macOS asks again after an update.\n\n## Before merging\n\nThe link to the latest release gives 404 until v0.2.0 exists, so merge this shortly before the tag.",
+      "labels": [],
+      "merged_at": "2026-12-25T13:16:43Z"
+    },
+    {
+      "title": "build: use SDK 0.36.0 from crates.io",
+      "url": "https://github.com/bahdotsh/hopdesk/pull/13",
+      "repo": "bahdotsh/hopdesk",
+      "repo_url": "https://github.com/bahdotsh/hopdesk",
+      "body": "Moves the five SDK dependencies from git commit `96f97fee` to the published `0.36.0`.\n\n- Only the ten SDK crates move in `Cargo.lock`.\n- Between the old commit and 0.36.0 the SDK changed only lint fixes, docs and the version, so hopdesk's code needs no change.\n- `licenses/NOTICE.txt` now points to the tag of the SDK version, because `Cargo.lock` no longer names a commit.\n- `publish = false` stays. The git dependency no longer keeps hopdesk off crates.io, but publishing there is a separate decision.\n\n## Checked\n\n- On a Mac: `cargo fmt`, `cargo clippy` and all tests pass.\n- `scripts/check-windows.sh` passes.\n- Android: `./gradlew assembleDebug testDebugUnitTest lintDebug` passes.\n\n## Not checked\n\n- Linux, before CI ran on this pull request.\n- Real devices.\n",
+      "labels": [],
+      "merged_at": "2026-12-25T12:45:32Z"
+    }
+  ]
+}
